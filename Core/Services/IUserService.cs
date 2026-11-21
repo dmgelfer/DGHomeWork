@@ -1,4 +1,6 @@
-﻿namespace DGHomeWork
+﻿using DGHomeWork.Core.Entities;
+
+namespace DGHomeWork.Core.Services
 {
     public interface IUserService
     {

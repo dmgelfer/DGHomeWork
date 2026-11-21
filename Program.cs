@@ -1,4 +1,7 @@
-﻿using Otus.ToDoList.ConsoleBot;
+﻿using DGHomeWork.Core.Services;
+using DGHomeWork.Infrastructure.DataAccsess;
+using DGHomeWork.TelegramBot;
+using Otus.ToDoList.ConsoleBot;
 using System;
 
 namespace DGHomeWork
@@ -20,16 +23,19 @@ namespace DGHomeWork
             SetTaskCountLimit();
             SetTaskLengthLimit();
 
-            while (true)
-            {
                 Console.ForegroundColor = ConsoleColor.White;
                 try
                 {
                     var botClient = new ConsoleBotClient();
-                    var userService = new UserService();
-                    var toDoService = new ToDoService(_taskCountLimit, _taskLengthLimit);
-                    var handler = new UpdateHandler(userService, toDoService);
+                    var userRepository = new InMemoryUserRepository();
+                    var toDoRepository = new InMemoryToDoRepository();
 
+                    var userService = new UserService(userRepository);
+                    var toDoService = new ToDoService(_taskCountLimit, _taskLengthLimit, toDoRepository);
+                    var toDoReportService = new ToDoReportService(toDoRepository);
+                    
+                    var handler = new UpdateHandler(userService, toDoService, toDoReportService);
+                
                     botClient.StartReceiving(handler);
                 }
                 catch (Exception ex)
@@ -37,7 +43,6 @@ namespace DGHomeWork
                     Console.ForegroundColor = ConsoleColor.Red;
                     Console.WriteLine($"Произошла непредвиденная ошибка: {ex.GetType().Name}");
                 }
-            }
         }
 
         private static string GetUserInput()

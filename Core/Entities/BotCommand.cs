@@ -1,4 +1,4 @@
-﻿namespace DGHomeWork
+﻿namespace DGHomeWork.Core.Entities
 {
     public class BotCommand(string name, string description, bool isAvailableToGuests)
     {

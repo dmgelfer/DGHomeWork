@@ -1,26 +1,33 @@
-﻿using Otus.ToDoList.ConsoleBot;
+﻿using DGHomeWork.Core.Entities;
+using DGHomeWork.Core.Services;
+using Otus.ToDoList.ConsoleBot;
 using Otus.ToDoList.ConsoleBot.Types;
 using System;
+using System.Collections.Specialized;
 using System.Text;
+using System.Threading.Tasks;
 
-namespace DGHomeWork
+namespace DGHomeWork.TelegramBot
 {
-    public class UpdateHandler(IUserService userService, IToDoService toDoService) : IUpdateHandler
+    public class UpdateHandler(IUserService userService, IToDoService toDoService, IToDoReportService toDoReportService) : IUpdateHandler
     {
         private readonly IUserService _userService = userService;
         private readonly IToDoService _toDoService = toDoService;
+        private readonly IToDoReportService _toDoReportService = toDoReportService;
 
         private readonly BotCommand[] _commands =
         [
                 new("/start", "Запуск бота", true),
                 new("/help", "Список команд", true),
                 new("/info", "Информация о боте", true),
+                new("/find", "Найти все задачи, содержащие <предикат>", false),
                 new("/addtask", "Добавить задачу в список", false),
                 new("/showtasks", "Показать только активные задачи из списка", false),
                 new("/showalltasks", "Показать все задачи из списка", false),
+                new("/report", "Показать общую статистику по задачам", false),
                 new("/completetask", "Отметить задачу из списка выполненной", false),
                 new("/removetask", "Удалить задачу из списка", false),
-                new("/exit", "Завершение работы", true),
+                new("/exit", "Завершение работы", true)
         ];
 
         public void HandleUpdateAsync(ITelegramBotClient botClient, Update update)
@@ -38,6 +45,9 @@ namespace DGHomeWork
                 case "/info":
                     InfoCommand(botClient, update);
                     break;
+                case "/find":
+                    FindCommand(botClient, update, currParameter);
+                    break;
                 case "/addtask":
                     AddTaskCommand(botClient, update, currParameter);
                     break;
@@ -46,6 +56,9 @@ namespace DGHomeWork
                     break;
                 case "/showalltasks":
                     ShowAllTasksCommand(botClient, update);
+                    break;
+                case "/report":
+                    ReportCommand(botClient, update);
                     break;
                 case "/completetask":
                     CompleteTaskCommand(botClient, update, currParameter);
@@ -127,6 +140,45 @@ namespace DGHomeWork
             var userName = update.Message.From.Username ?? "Незнакомец";
 
             botClient.SendMessage(update.Message.Chat, $"{userName}, я бот v.01.{DateTime.Today:yyyy} создан {DateTime.Today:dd.MM.yyyy}.");
+        }
+
+        private void FindCommand(ITelegramBotClient botClient, Update update, string namePrefix)
+        {
+            var telegramUserId = update.Message.From.Id;
+            var user = _userService.GetUser(telegramUserId);
+            var userName = update.Message.From.Username ?? "Незнакомец";
+
+            if (user != null)
+            {
+                StringBuilder stringBuilder = new();
+
+                if (!string.IsNullOrWhiteSpace(namePrefix))
+                {
+                    var tasks = _toDoService.Find(user, namePrefix);
+
+                    if (tasks.Count > 0)
+                    {
+                        for (int i = 0; i < tasks.Count; i++)
+                        {
+                            stringBuilder.Append($"\n{i + 1}. {tasks[i].ItemName} - {tasks[i].CreatedAt} - {tasks[i].ItemId}");
+                        }
+
+                        botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень найденных задач{stringBuilder}");
+                    }
+                    else
+                    {
+                        botClient.SendMessage(update.Message.Chat, $"{userName}, задач, удовлетворяющих условия поиска не найдено.");
+                    }
+                }
+                else
+                {
+                    botClient.SendMessage(update.Message.Chat, $"{userName}, при использовании команды бот ожидает на вход /find <префикс>");
+                }
+            }
+            else
+            {
+                UnknownCommand(botClient, update);
+            }
         }
 
         private void UnknownCommand(ITelegramBotClient botClient, Update update)
@@ -223,7 +275,28 @@ namespace DGHomeWork
                 UnknownCommand(botClient, update);
             }
         }
-        
+
+        private void ReportCommand(ITelegramBotClient botClient, Update update)
+        {
+            var telegramUserId = update.Message.From.Id;
+            var user = _userService.GetUser(telegramUserId);
+            var userName = user?.TelegramUserName ?? "Незнакомец";
+
+            if (user != null)
+            {
+                var (total, completed, active, generatedAt) = _toDoReportService.GetUserStats(user.Id);
+
+                var reportText = $"Статистика по задачам на {generatedAt:dd.MM.yyyy HH:mm:ss}.\n" +
+                           $"Всего: {total}; Завершенных: {completed}; Активных: {active};";
+
+                botClient.SendMessage(update.Message.Chat, $"{userName}, {reportText}");
+            }
+            else
+            {
+                UnknownCommand(botClient, update);
+            }
+        }
+
         private void CompleteTaskCommand(ITelegramBotClient botClient, Update update, string taskID)
         {
             var userId = update.Message.From.Id;

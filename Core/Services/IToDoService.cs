@@ -1,7 +1,8 @@
-﻿using System;
+﻿using DGHomeWork.Core.Entities;
+using System;
 using System.Collections.Generic;
 
-namespace DGHomeWork
+namespace DGHomeWork.Core.Services
 {
     public interface IToDoService
     {
@@ -9,9 +10,8 @@ namespace DGHomeWork
         //Возвращает ToDoItem для UserId со статусом Active
         IReadOnlyList<ToDoItem> GetActiveByUserId(Guid userId);
         ToDoItem Add(ToDoUser user, string name);
-
-        //добавил доп проверку по user, чтобы нельзя было отредактировать чужие записи
         void MarkCompleted(Guid id);
         void Delete(Guid id);
+        IReadOnlyList<ToDoItem> Find(ToDoUser user, string namePrefix);
     }
 }

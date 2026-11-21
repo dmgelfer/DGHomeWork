@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace DGHomeWork
+namespace DGHomeWork.Core.Entities
 {
     public enum ToDoItemState
     {

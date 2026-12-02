@@ -1,8 +1,6 @@
 ﻿using DGHomeWork.Core.DataAccess;
 using DGHomeWork.Core.Entities;
 using DGHomeWork.Core.Exceptions;
-using System;
-using System.Collections.Generic;
 
 namespace DGHomeWork.Core.Services
 {
@@ -13,15 +11,19 @@ namespace DGHomeWork.Core.Services
 
         private readonly IToDoRepository _toDoRepository = toDoRepository;
 
-        public IReadOnlyList<ToDoItem> GetAllByUserId(Guid userId)
-        => _toDoRepository.GetAllByUserId(userId);
-
-        public IReadOnlyList<ToDoItem> GetActiveByUserId(Guid userId)
-            => _toDoRepository.GetActiveByUserId(userId);
-
-        public ToDoItem Add(ToDoUser user, string name)
+        public async Task< IReadOnlyList<ToDoItem>> GetAllByUserIdAsync(Guid userId, CancellationToken ct)
         {
-            if (_toDoRepository.CountActive(user.Id) >= TaskCountLimit)
+            return await _toDoRepository.GetAllByUserIdAsync(userId, ct);
+        }
+
+        public async Task<IReadOnlyList<ToDoItem>> GetActiveByUserIdAsync(Guid userId, CancellationToken ct)
+        {
+            return await _toDoRepository.GetActiveByUserIdAsync(userId, ct); 
+        }
+
+        public async Task<ToDoItem> AddAsync(ToDoUser user, string name, CancellationToken ct)
+        {
+            if (await _toDoRepository.CountActiveAsync(user.Id, ct) >= TaskCountLimit)
             {
                 throw new TaskCountLimitException(TaskCountLimit);
             }
@@ -31,38 +33,39 @@ namespace DGHomeWork.Core.Services
                 throw new TaskLengthLimitException(name.Length, TaskLengthLimit);
             }
 
-            if (_toDoRepository.ExistsByName(user.Id, name))
+            if (await _toDoRepository.ExistsByNameAsync(user.Id, name, ct))
             {
                 throw new DuplicateTaskException(name);
             }
 
             var newTask = new ToDoItem(user, name);
-            _toDoRepository.Add(newTask);
+            await _toDoRepository.AddAsync(newTask, ct);
             return newTask;
         }
 
-        public void MarkCompleted(Guid id)
+        public async Task MarkCompletedAsync(Guid id, CancellationToken ct)
         {
-            var task = _toDoRepository.Get(id)
+            var task = await _toDoRepository.GetAsync(id, ct)
                 ?? throw new TaskNotFoundException(id);
 
             task.Complete();
-            _toDoRepository.Update(task);
+            await _toDoRepository.UpdateAsync(task, ct);
         }
 
-        public void Delete(Guid id)
+        public async Task DeleteAsync(Guid id, CancellationToken ct)
         {
-            var task = _toDoRepository.Get(id)
+            _ = await _toDoRepository.GetAsync(id, ct)
                 ?? throw new TaskNotFoundException(id);
 
-            _toDoRepository.Delete(id);
+            await _toDoRepository.DeleteAsync(id, ct);
         }
 
-        public IReadOnlyList<ToDoItem> Find(ToDoUser user, string namePrefix)
+        public async Task <IReadOnlyList<ToDoItem>> FindAsync(ToDoUser user, string namePrefix, CancellationToken ct)
         {
-            return _toDoRepository.Find(
+            return await _toDoRepository.FindAsync(
                 user.Id,
-                t => t.ItemName.StartsWith(namePrefix, StringComparison.OrdinalIgnoreCase));
+                t => t.ItemName.StartsWith(namePrefix, StringComparison.OrdinalIgnoreCase),
+                ct);
         }
     }
 }

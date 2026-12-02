@@ -1,9 +1,6 @@
 ﻿using DGHomeWork.Core.DataAccess;
 using DGHomeWork.Core.Entities;
 using DGHomeWork.Core.Exceptions;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace DGHomeWork.Infrastructure.DataAccsess
 {
@@ -12,88 +9,108 @@ namespace DGHomeWork.Infrastructure.DataAccsess
         private readonly List<ToDoItem> _tasks = [];
         private readonly object _lock = new();
 
-        public IReadOnlyList<ToDoItem> GetAllByUserId(Guid userId)
+        public Task<IReadOnlyList<ToDoItem>> GetAllByUserIdAsync(Guid userId, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _tasks
-                    .Where(t => t.ItemUser.Id == userId)
-                    .ToList();
+                ct.ThrowIfCancellationRequested();
+
+                return Task.FromResult<IReadOnlyList<ToDoItem>>(
+                    _tasks.Where(t => t.ItemUser.Id == userId).ToList());
             }
         }
 
-        public IReadOnlyList<ToDoItem> GetActiveByUserId(Guid userId)
+        public Task<IReadOnlyList<ToDoItem>> GetActiveByUserIdAsync(Guid userId, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _tasks
-                    .Where(t => t.ItemUser.Id == userId && t.State == ToDoItemState.Active)
-                    .ToList();
+                ct.ThrowIfCancellationRequested();
+
+                return Task.FromResult<IReadOnlyList<ToDoItem>>(
+                    _tasks.Where(t => t.ItemUser.Id == userId && t.State == ToDoItemState.Active)
+                          .ToList());
             }
         }
 
-        public ToDoItem? Get(Guid id)
+        public Task<ToDoItem?> GetAsync(Guid id, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _tasks.FirstOrDefault(t => t.ItemId == id);
+                ct.ThrowIfCancellationRequested();
+
+                return Task.FromResult(_tasks.FirstOrDefault(t => t.ItemId == id));
             }
         }
 
-        public void Add(ToDoItem item)
-        {
-            lock (_lock) 
-            {
-                _tasks.Add(item); 
-            }
-        }
-
-        public void Update(ToDoItem item)
+        public Task AddAsync(ToDoItem item, CancellationToken ct)
         {
             lock (_lock)
             {
+                ct.ThrowIfCancellationRequested();
+                _tasks.Add(item);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateAsync(ToDoItem item, CancellationToken ct)
+        {
+            lock (_lock)
+            {
+                ct.ThrowIfCancellationRequested();
+
                 var index = _tasks.FindIndex(t => t.ItemId == item.ItemId);
                 if (index < 0)
                 {
                     throw new TaskNotFoundException(item.ItemId);
                 }
-                    
+
                 _tasks[index] = item;
             }
+
+            return Task.CompletedTask;
         }
 
-        public void Delete(Guid id)
+        public Task DeleteAsync(Guid id, CancellationToken ct)
         {
             lock (_lock)
             {
+                ct.ThrowIfCancellationRequested();
                 _tasks.RemoveAll(t => t.ItemId == id);
             }
+
+            return Task.CompletedTask;
         }
 
-        public bool ExistsByName(Guid userId, string name)
+        public Task<bool> ExistsByNameAsync(Guid userId, string name, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _tasks.Any(t => t.ItemUser.Id == userId && t.ItemName == name);
+                ct.ThrowIfCancellationRequested();
+
+                return Task.FromResult(_tasks.Any(t => t.ItemUser.Id == userId && t.ItemName == name));
             }
         }
 
-        public int CountActive(Guid userId)
+        public Task<int> CountActiveAsync(Guid userId, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _tasks.Count(t => t.ItemUser.Id == userId && t.State == ToDoItemState.Active);
+                ct.ThrowIfCancellationRequested();
+
+                return Task.FromResult(_tasks.Count(t => t.ItemUser.Id == userId && t.State == ToDoItemState.Active));
             }
         }
 
-        public IReadOnlyList<ToDoItem> Find(Guid userId, Func<ToDoItem, bool> predicate)
+        public Task<IReadOnlyList<ToDoItem>> FindAsync(Guid userId, Func<ToDoItem, bool> predicate, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _tasks
-                    .Where(t => t.ItemUser.Id == userId)
-                    .Where(predicate)
-                    .ToList();
+                ct.ThrowIfCancellationRequested();
+
+                return Task.FromResult<IReadOnlyList<ToDoItem>>(_tasks.Where(t => t.ItemUser.Id == userId)
+                          .Where(predicate)
+                          .ToList());
             }
         }
     }

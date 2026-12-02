@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace DGHomeWork.Core.Exceptions
+﻿namespace DGHomeWork.Core.Exceptions
 {
     public class TaskCountLimitException : Exception
     {

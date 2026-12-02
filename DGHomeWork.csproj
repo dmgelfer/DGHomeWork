@@ -3,7 +3,11 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>disable</ImplicitUsings>
+    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+	<ItemGroup>
+		<Compile Remove="Externals\Otus.ToDoList.ConsoleBot\**\*.cs" />
+		<ProjectReference Include="Externals\Otus.ToDoList.ConsoleBot\Otus.ToDoList.ConsoleBot.csproj" />
+	</ItemGroup>
 </Project>

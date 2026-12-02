@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace DGHomeWork.Core.Entities
+﻿namespace DGHomeWork.Core.Entities
 {
     public class ToDoUser(long telegramUserId, string telegramUserName)
     {

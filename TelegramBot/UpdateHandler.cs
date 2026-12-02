@@ -2,10 +2,7 @@
 using DGHomeWork.Core.Services;
 using Otus.ToDoList.ConsoleBot;
 using Otus.ToDoList.ConsoleBot.Types;
-using System;
-using System.Collections.Specialized;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace DGHomeWork.TelegramBot
 {
@@ -30,49 +27,55 @@ namespace DGHomeWork.TelegramBot
                 new("/exit", "Завершение работы", true)
         ];
 
-        public void HandleUpdateAsync(ITelegramBotClient botClient, Update update)
+        public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             (var currCommand, var currParameter) = SeparateInput(update.Message.Text);
 
             switch (currCommand)
             {
                 case "/start":
-                    StartCommand(botClient, update);
+                    await StartCommandAsync(botClient, update, ct);
                     break;
                 case "/help":
-                    HelpCommand(botClient, update);
+                    await HelpCommandAsync(botClient, update, ct);
                     break;
                 case "/info":
-                    InfoCommand(botClient, update);
+                    await InfoCommandAsync(botClient, update, ct);
                     break;
                 case "/find":
-                    FindCommand(botClient, update, currParameter);
+                    await FindCommandAsync(botClient, update, currParameter, ct);
                     break;
                 case "/addtask":
-                    AddTaskCommand(botClient, update, currParameter);
+                    await AddTaskCommandAsync(botClient, update, currParameter, ct);
                     break;
                 case "/showtasks":
-                    ShowTasksCommand(botClient, update);
+                    await ShowTasksCommandAsync(botClient, update, ct);
                     break;
                 case "/showalltasks":
-                    ShowAllTasksCommand(botClient, update);
+                    await ShowAllTasksCommandAsync(botClient, update, ct);
                     break;
                 case "/report":
-                    ReportCommand(botClient, update);
+                    await ReportCommandAsync(botClient, update, ct);
                     break;
                 case "/completetask":
-                    CompleteTaskCommand(botClient, update, currParameter);
+                    await CompleteTaskCommandAsync(botClient, update, currParameter, ct);
                     break;
                 case "/removetask":
-                    RemoveTaskCommand(botClient, update, currParameter);
+                    await RemoveTaskCommandAsync(botClient, update, currParameter, ct);
                     break;
                 case "/exit":
                     ExitCommand();
                     break;
                 default:
-                    UnknownCommand(botClient, update);
+                    await UnknownCommandAsync(botClient, update, ct);
                     break;
             }
+        }
+
+        public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, CancellationToken ct)
+        {
+            Console.WriteLine($"HandleError: {exception})");
+            return Task.CompletedTask;
         }
 
         private static (string, string) SeparateInput(string? input)
@@ -105,47 +108,45 @@ namespace DGHomeWork.TelegramBot
             return stringBuilder.ToString();
         }
 
-        private void StartCommand(ITelegramBotClient botClient, Update update)
+        private async Task StartCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
             if (user == null)
             {
-                _userService.RegisterUser(telegramUserId, userName);
-                botClient.SendMessage(update.Message.Chat, $"Зарегистрировал пользователя'{userName}'.");
+                await _userService.RegisterUserAsync(telegramUserId, userName, ct);
+                await botClient.SendMessage(update.Message.Chat, $"Зарегистрировал пользователя'{userName}'.", ct);
             }
             else
             {
-                botClient.SendMessage(update.Message.Chat, $"{userName} уже зарегистрирован.");
+                await botClient.SendMessage(update.Message.Chat, $"{userName} уже зарегистрирован.", ct);
             }
             
-            HelpCommand(botClient, update);
+            await HelpCommandAsync(botClient, update, ct);
         }
 
-        private void HelpCommand(ITelegramBotClient botClient, Update update)
+        private async Task HelpCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
-            botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень доступных команд:\n{GenerateCommandsTxt(user != null)}");
+            await botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень доступных команд:\n{GenerateCommandsTxt(user != null)}", ct);
         }
 
-        private void InfoCommand(ITelegramBotClient botClient, Update update)
+        private static async Task InfoCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
-            var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
-            botClient.SendMessage(update.Message.Chat, $"{userName}, я бот v.01.{DateTime.Today:yyyy} создан {DateTime.Today:dd.MM.yyyy}.");
+            await botClient.SendMessage(update.Message.Chat, $"{userName}, я бот v.01.{DateTime.Today:yyyy} создан {DateTime.Today:dd.MM.yyyy}.", ct);
         }
 
-        private void FindCommand(ITelegramBotClient botClient, Update update, string namePrefix)
+        private async Task FindCommandAsync(ITelegramBotClient botClient, Update update, string namePrefix, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
             if (user != null)
@@ -154,7 +155,7 @@ namespace DGHomeWork.TelegramBot
 
                 if (!string.IsNullOrWhiteSpace(namePrefix))
                 {
-                    var tasks = _toDoService.Find(user, namePrefix);
+                    var tasks = await _toDoService.FindAsync(user, namePrefix, ct);
 
                     if (tasks.Count > 0)
                     {
@@ -163,67 +164,67 @@ namespace DGHomeWork.TelegramBot
                             stringBuilder.Append($"\n{i + 1}. {tasks[i].ItemName} - {tasks[i].CreatedAt} - {tasks[i].ItemId}");
                         }
 
-                        botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень найденных задач{stringBuilder}");
+                        await botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень найденных задач{stringBuilder}", ct);
                     }
                     else
                     {
-                        botClient.SendMessage(update.Message.Chat, $"{userName}, задач, удовлетворяющих условия поиска не найдено.");
+                        await botClient.SendMessage(update.Message.Chat, $"{userName}, задач, удовлетворяющих условия поиска не найдено.", ct);
                     }
                 }
                 else
                 {
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, при использовании команды бот ожидает на вход /find <префикс>");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, при использовании команды бот ожидает на вход /find <префикс>", ct);
                 }
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void UnknownCommand(ITelegramBotClient botClient, Update update)
+        private async Task UnknownCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
-            botClient.SendMessage(update.Message.Chat, $"{userName}, прошу прощения. Эту команду я еще не выучил.\nВот перечень доступных команд:\n{GenerateCommandsTxt(user != null)}");
+            await botClient.SendMessage(update.Message.Chat, $"{userName}, прошу прощения. Эту команду я еще не выучил.\nВот перечень доступных команд:\n{GenerateCommandsTxt(user != null)}", ct);
         }
 
-        private void AddTaskCommand(ITelegramBotClient botClient, Update update, string currTask)
+        private async Task AddTaskCommandAsync(ITelegramBotClient botClient, Update update, string currTask, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
             if (user != null)
             {
                 if (!string.IsNullOrWhiteSpace(currTask))
                 {
-                    _toDoService.Add(user, currTask);
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, я добавил задачу '{currTask}'");
+                    await _toDoService.AddAsync(user, currTask, ct);
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, я добавил задачу '{currTask}'", ct);
                 }
                 else
                 {
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, я не могу добавить задачу без описания");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, я не могу добавить задачу без описания", ct);
                 }
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void ShowTasksCommand(ITelegramBotClient botClient, Update update)
+        private async Task ShowTasksCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = user?.TelegramUserName ?? "Незнакомец";
 
             if (user != null)
             {
                 StringBuilder stringBuilder = new();
-                var tasks = _toDoService.GetActiveByUserId(user.Id);
+                var tasks = await _toDoService.GetActiveByUserIdAsync(user.Id, ct);
 
                 if (tasks.Count > 0)
                 {
@@ -232,29 +233,29 @@ namespace DGHomeWork.TelegramBot
                         stringBuilder.Append($"\n{i + 1}. {tasks[i].ItemName} - {tasks[i].CreatedAt} - {tasks[i].ItemId}");
                     }
                     
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень ваших активных задач{stringBuilder}");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень ваших активных задач{stringBuilder}", ct);
                 }
                 else
                 {
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, у вас в списке нет актуальных задач.");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, у вас в списке нет актуальных задач.", ct);
                 }
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void ShowAllTasksCommand(ITelegramBotClient botClient, Update update)
+        private async Task ShowAllTasksCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = user?.TelegramUserName ?? "Незнакомец";
 
             if (user != null)
             {
                 StringBuilder stringBuilder = new();
-                var tasks = _toDoService.GetAllByUserId(user.Id);
+                var tasks = await _toDoService.GetAllByUserIdAsync(user.Id, ct);
 
                 if (tasks.Count > 0)
                 {
@@ -263,89 +264,89 @@ namespace DGHomeWork.TelegramBot
                         stringBuilder.Append($"\n{i + 1}. ({tasks[i].State}) {tasks[i].ItemName} - {tasks[i].CreatedAt} - {tasks[i].ItemId}");
                     }
 
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень всех ваших задач{stringBuilder}");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, вот перечень всех ваших задач{stringBuilder}", ct);
                 }
                 else
                 {
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, у вас в списке нет никаких задач.");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, у вас в списке нет никаких задач.", ct);
                 }
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void ReportCommand(ITelegramBotClient botClient, Update update)
+        private async Task ReportCommandAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
         {
             var telegramUserId = update.Message.From.Id;
-            var user = _userService.GetUser(telegramUserId);
+            var user = await _userService.GetUserAsync(telegramUserId, ct);
             var userName = user?.TelegramUserName ?? "Незнакомец";
 
             if (user != null)
             {
-                var (total, completed, active, generatedAt) = _toDoReportService.GetUserStats(user.Id);
+                var (total, completed, active, generatedAt) = await _toDoReportService.GetUserStatsAsync(user.Id, ct);
 
                 var reportText = $"Статистика по задачам на {generatedAt:dd.MM.yyyy HH:mm:ss}.\n" +
                            $"Всего: {total}; Завершенных: {completed}; Активных: {active};";
 
-                botClient.SendMessage(update.Message.Chat, $"{userName}, {reportText}");
+                await botClient.SendMessage(update.Message.Chat, $"{userName}, {reportText}", ct);
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void CompleteTaskCommand(ITelegramBotClient botClient, Update update, string taskID)
+        private async Task CompleteTaskCommandAsync(ITelegramBotClient botClient, Update update, string taskID, CancellationToken ct)
         {
             var userId = update.Message.From.Id;
-            var user = _userService.GetUser(userId);
+            var user = await _userService.GetUserAsync(userId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
             if (user != null)
             {
                 if (Guid.TryParse(taskID, out Guid itemIdToComplete))
                 {
-                    _toDoService.MarkCompleted(itemIdToComplete);
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, я пометил задачу '{taskID}' как выполненную");
+                    await _toDoService.MarkCompletedAsync(itemIdToComplete, ct);
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, я пометил задачу '{taskID}' как выполненную", ct);
                 }
                 else
                 {
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, задача с таким ID не существует или ID указан некорректно");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, задача с таким ID не существует или ID указан некорректно", ct);
                 }
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void RemoveTaskCommand(ITelegramBotClient botClient, Update update, string taskID)
+        private async Task RemoveTaskCommandAsync(ITelegramBotClient botClient, Update update, string taskID, CancellationToken ct)
         {
             var userId = update.Message.From.Id;
-            var user = _userService.GetUser(userId);
+            var user = await _userService.GetUserAsync(userId, ct);
             var userName = update.Message.From.Username ?? "Незнакомец";
 
             if (user != null)
             {
                 if (Guid.TryParse(taskID, out Guid itemIdToComplete))
                 {
-                    _toDoService.Delete(itemIdToComplete);
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, я удалил задачу '{taskID}'");
+                    await _toDoService.DeleteAsync(itemIdToComplete, ct);
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, я удалил задачу '{taskID}'", ct);
                 }
                 else
                 {
-                    botClient.SendMessage(update.Message.Chat, $"{userName}, задача с таким ID не существует или ID указан некорректно");
+                    await botClient.SendMessage(update.Message.Chat, $"{userName}, задача с таким ID не существует или ID указан некорректно", ct);
                 }
             }
             else
             {
-                UnknownCommand(botClient, update);
+                await UnknownCommandAsync(botClient, update, ct);
             }
         }
 
-        private void ExitCommand()
+        private static void ExitCommand()
         {
             Environment.Exit(0);
         }

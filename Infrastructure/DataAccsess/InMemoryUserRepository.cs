@@ -1,8 +1,5 @@
 ﻿using DGHomeWork.Core.DataAccess;
 using DGHomeWork.Core.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace DGHomeWork.Infrastructure.DataAccsess
 {
@@ -11,28 +8,33 @@ namespace DGHomeWork.Infrastructure.DataAccsess
         private readonly List<ToDoUser> _users = [];
         private readonly object _lock = new();
 
-        public ToDoUser? GetUser(Guid userId)
+        public Task<ToDoUser?> GetUserAsync(Guid userId, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _users.FirstOrDefault(u => u.Id == userId);
+                ct.ThrowIfCancellationRequested();
+                return Task.FromResult(_users.FirstOrDefault(u => u.Id == userId));
             }
         }
 
-        public ToDoUser? GetUserByTelegramUserId(long telegramUserId)
+        public Task<ToDoUser?> GetUserByTelegramUserIdAsync(long telegramUserId, CancellationToken ct)
         {
             lock (_lock)
             {
-                return _users.FirstOrDefault(u => u.TelegramUserId == telegramUserId);
+                ct.ThrowIfCancellationRequested();
+                return Task.FromResult(_users.FirstOrDefault(u => u.TelegramUserId == telegramUserId));
             }
         }
 
-        public void Add(ToDoUser user)
+        public Task AddAsync(ToDoUser user, CancellationToken ct)
         {
             lock (_lock)
             {
+                ct.ThrowIfCancellationRequested();
                 _users.Add(user);
             }
+
+            return Task.CompletedTask;
         }
     }
 }

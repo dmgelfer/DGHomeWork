@@ -2,7 +2,6 @@
 using DGHomeWork.Infrastructure.DataAccsess;
 using DGHomeWork.TelegramBot;
 using Otus.ToDoList.ConsoleBot;
-using System;
 
 namespace DGHomeWork
 {
@@ -16,6 +15,7 @@ namespace DGHomeWork
         private static int _taskCountLimit;
         private static int _taskLengthLimit;
 
+        
         public static void Main()
         {
             Console.ForegroundColor = ConsoleColor.Green;
@@ -26,6 +26,8 @@ namespace DGHomeWork
                 Console.ForegroundColor = ConsoleColor.White;
                 try
                 {
+                    using var cts = new CancellationTokenSource();
+
                     var botClient = new ConsoleBotClient();
                     var userRepository = new InMemoryUserRepository();
                     var toDoRepository = new InMemoryToDoRepository();
@@ -36,7 +38,7 @@ namespace DGHomeWork
                     
                     var handler = new UpdateHandler(userService, toDoService, toDoReportService);
                 
-                    botClient.StartReceiving(handler);
+                    botClient.StartReceiving(handler, cts.Token);
                 }
                 catch (Exception ex)
                 {

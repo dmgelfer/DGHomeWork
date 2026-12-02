@@ -7,20 +7,23 @@ namespace DGHomeWork.Core.Services
     {
         private readonly IUserRepository _userRepository = userRepository;
 
-        public ToDoUser RegisterUser(long telegramUserId, string telegramUserName)
+        public async Task<ToDoUser> RegisterUserAsync(long telegramUserId, string telegramUserName, CancellationToken ct)
         {
-            var existing = _userRepository.GetUserByTelegramUserId(telegramUserId);
+            var existing = await _userRepository.GetUserByTelegramUserIdAsync(telegramUserId, ct);
             if (existing is not null)
             {
                 return existing;
             }
 
             var user = new ToDoUser(telegramUserId, telegramUserName);
-            _userRepository.Add(user);
+            await _userRepository.AddAsync(user, ct);
             return user;
         }
 
-        public ToDoUser? GetUser(long telegramUserId) 
-            => _userRepository.GetUserByTelegramUserId(telegramUserId);
+        public async Task<ToDoUser?> GetUserAsync(long telegramUserId, CancellationToken ct)
+        {
+            var user = await _userRepository.GetUserByTelegramUserIdAsync(telegramUserId, ct);
+            return user;
+        }
     }
 }

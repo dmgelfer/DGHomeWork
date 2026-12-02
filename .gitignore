@@ -2,3 +2,5 @@ bin/*
 obj/*
 .vs/*
 .github/*
+Externals/Otus.ToDoList.ConsoleBot/bin/*
+Externals/Otus.ToDoList.ConsoleBot/obj/*
